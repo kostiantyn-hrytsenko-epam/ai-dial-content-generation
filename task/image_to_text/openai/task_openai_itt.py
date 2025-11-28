@@ -1,6 +1,8 @@
 import base64
 from pathlib import Path
 
+from task._models.conversation import Conversation
+from task._models.models import Model
 from task._utils.constants import API_KEY, DIAL_CHAT_COMPLETIONS_ENDPOINT
 from task._utils.model_client import DialModelClient
 from task._models.role import Role
@@ -13,7 +15,7 @@ def start() -> None:
 
     with open(image_path, "rb") as image_file:
         image_bytes = image_file.read()
-    base64_image = base64.b64encode(image_bytes).decode('utf-8')
+    base64_image = "data:image/png;base64," + base64.b64encode(image_bytes).decode('utf-8')
 
     # TODO:
     #  1. Create DialModelClient
@@ -25,7 +27,18 @@ def start() -> None:
     #        Specification but since requests are going to the DIAL Core, we can use different models and DIAL Core
     #        will adapt them to format Gemini or Anthropic is using. In case if we go directly to
     #        the https://api.anthropic.com/v1/complete we need to follow Anthropic request Specification (the same for gemini)
-    raise NotImplementedError
+    client = DialModelClient(DIAL_CHAT_COMPLETIONS_ENDPOINT, Model.gpt, API_KEY)
+    conversation = Conversation()
+    conversation.add_message(
+        ContentedMessage(
+            Role.USER, [
+                TxtContent("What is in this image?"),
+                ImgContent(ImgUrl(base64_image)),
+            ]
+        )
+    )
+    responses = client.get_completion(conversation.get_messages())
+    print(responses)
 
 
 start()

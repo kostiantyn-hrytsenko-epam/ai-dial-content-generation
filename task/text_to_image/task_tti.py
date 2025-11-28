@@ -1,12 +1,15 @@
 import asyncio
 from datetime import datetime
 
-from task._models.custom_content import Attachment
+from task._models.conversation import Conversation
+from task._models.custom_content import Attachment, CustomContent
+from task._models.models import Model
 from task._utils.constants import API_KEY, DIAL_URL, DIAL_CHAT_COMPLETIONS_ENDPOINT
 from task._utils.bucket_client import DialBucketClient
 from task._utils.model_client import DialModelClient
 from task._models.message import Message
 from task._models.role import Role
+
 
 class Size:
     """
@@ -35,23 +38,42 @@ class Quality:
     standard: str = "standard"
     hd: str = "hd"
 
+
 async def _save_images(attachments: list[Attachment]):
     # TODO:
     #  1. Create DIAL bucket client
-    #  2. Iterate through Images from attachments, download them and then save here
-    #  3. Print confirmation that image has been saved locally
+    async with DialBucketClient(API_KEY, DIAL_URL) as client:
+        #  2. Iterate through Images from attachments, download them and then save here
+        for attachment in attachments:
+            if attachment.type and attachment.type == "image/png":
+                file_bytes = await client.get_file(attachment.url)
+                file_name = f"./generated/{datetime.now()}.png"
+                with open(file_name, "wb") as f:
+                    f.write(file_bytes)
+                #  3. Print confirmation that image has been saved locally
+                print(f"Image downloaded: {file_name}")
     raise NotImplementedError
 
 
 def start() -> None:
     # TODO:
     #  1. Create DialModelClient
+    client = DialModelClient(DIAL_CHAT_COMPLETIONS_ENDPOINT, Model.gigm, API_KEY)
     #  2. Generate image for "Sunny day on Bali"
+    response = client.get_completion(
+        messages=[Message(Role.USER, "Generate image for \"Sunny day on Bali\"")],
+        custom_fields={
+            "size": Size.square,
+            "style": Style.vivid,
+            "quality": Quality.hd,
+        })
     #  3. Get attachments from response and save generated message (use method `_save_images`)
+    if custom_content := response.custom_content:
+        if attachments := custom_content.attachments:
+            asyncio.run(_save_images(attachments))
     #  4. Try to configure the picture for output via `custom_fields` parameter.
     #    - Documentation: See `custom_fields`. https://dialx.ai/dial_api#operation/sendChatCompletionRequest
     #  5. Test it with the 'imagegeneration@005' (Google image generation model)
-    raise NotImplementedError
 
 
 start()
